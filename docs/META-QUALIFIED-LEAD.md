@@ -21,8 +21,15 @@ would also sit inside the workflow. So the workflow calls our own endpoint inste
    Older than 7 days → refused (`conversion_too_old`); it is never re-dated.
 5. Sends hashed email, phone, first/last name, country, an external id, and `fbc` / `fbp`
    (from GHL's tracking, the "Website attribution" field, or built from the stored click id).
-6. Adds the tag `meta qualified lead sent`. A contact carrying it is never sent again –
-   whatever happens to the `qualified lead` tag, and however often GHL retries.
+6. Claims the customer BEFORE sending by adding a marker tag: `meta qualified lead sent` for
+   live events, `meta qualified lead test sent` for test events. A contact carrying the marker
+   is never sent again. If the marker cannot be saved, nothing is sent.
+7. Reports success only when Meta confirms `events_received` of at least 1. Otherwise the
+   marker is removed again so the customer can be retried.
+8. Logs Meta's HTTP status, `events_received`, `messages` and `fbtrace_id` – never tokens or
+   customer details.
+
+Test events never count as live: a contact tested with a test code can still be sent for real.
 
 ## Vercel variables (server-only)
 | Variable | Purpose |
@@ -43,7 +50,7 @@ would also sit inside the workflow. So the workflow calls our own endpoint inste
 ## Responses
 `sent`, `duplicate` (200) · `unauthorised` (401) · `not_tagged` (409) · `not_converted`,
 `conversion_too_old`, `no_match_data` (422) · `not_enabled`, `not_configured` (503) ·
-`meta_rejected`, `sent_but_not_recorded`, `ghl_unavailable` (502).
+`meta_unconfirmed`, `meta_unconfirmed_marker_stuck`, `ghl_unavailable` (502) · `in_progress` (409).
 
 ## Open points
 - Action source is `system_generated` (changeable with `META_QL_ACTION_SOURCE`). Whether Meta

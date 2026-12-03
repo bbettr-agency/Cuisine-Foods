@@ -12,8 +12,10 @@ export const metaConversions = {
   eventName: "QualifiedLead",
   /** Tag Bbettr applies by hand; the endpoint refuses contacts that do not carry it. */
   triggerTag: "qualified lead",
-  /** Tag the endpoint adds after Meta accepted the event – the durable "already sent" record. */
+  /** Tag that records a LIVE conversion was sent for this customer – the durable "once only" record. */
   sentTag: "meta qualified lead sent",
+  /** Separate marker for TEST events, so testing never blocks or fakes a live conversion. */
+  testSentTag: "meta qualified lead test sent",
   /**
    * The six real sales pipelines. A contact only counts as converted when it has a
    * card in a Closed-Won stage (or with Won status) in one of THESE. The allocation

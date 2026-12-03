@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       metaBase: process.env.META_GRAPH_BASE_URL || "https://graph.facebook.com",
       graphVersion: process.env.META_GRAPH_VERSION || "v25.0",
     });
-    return json(result.status, result.ok ? { ok: true, code: result.code, test: result.test } : { ok: false, code: result.code });
+    return json(result.status, result.ok ? { ok: true, code: result.code, test: result.test, meta: result.meta } : { ok: false, code: result.code, meta: result.meta });
   } catch {
     console.error("[meta-ql] request failed or timed out");
     return json(502, { ok: false, code: "upstream" });

@@ -10,9 +10,12 @@ import { metaConversions as cfg } from "@/config/meta-conversions";
  * Nothing about the customer is taken from the caller – only the contact id. Every
  * detail is read from GHL here, so a forged request cannot inject data.
  */
+/** What Meta said back – safe to log and return: no token, no customer data. */
+export type MetaReply = { httpStatus: number; eventsReceived?: number; messages?: string[]; fbtraceId?: string; errorCode?: number; errorSubcode?: number; errorType?: string; errorMessage?: string };
+
 export type QlResult =
-  | { ok: true; status: 200; code: "sent" | "duplicate"; test: boolean }
-  | { ok: false; status: number; code: string };
+  | { ok: true; status: 200; code: "sent" | "duplicate"; test: boolean; meta?: MetaReply }
+  | { ok: false; status: number; code: string; meta?: MetaReply };
 
 export type QlEnv = {
   ghlToken: string;
@@ -30,7 +33,7 @@ const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "
 
 type Json = Record<string, unknown>;
 
-async function ghl(env: QlEnv, method: "GET" | "POST", path: string, body?: unknown): Promise<Response> {
+async function ghl(env: QlEnv, method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<Response> {
   return fetch(`${env.ghlBase}${path}`, {
     method,
     headers: { Authorization: `Bearer ${env.ghlToken}`, Version: "2021-07-28", "Content-Type": "application/json", Accept: "application/json" },
@@ -84,8 +87,10 @@ export async function sendQualifiedLead(contactId: string, env: QlEnv, now = Dat
   if (!contact) return { ok: false, status: 404, code: "contact_not_found" };
 
   const tags = (Array.isArray(contact.tags) ? contact.tags : []).map(norm);
+  // Test events and live events keep separate records: a test never marks a customer as sent for real.
+  const marker = test ? cfg.testSentTag : cfg.sentTag;
   // Already sent for this customer (tag removed and re-applied, webhook retry, …): confirm, do not resend.
-  if (tags.includes(cfg.sentTag)) return { ok: true, status: 200, code: "duplicate", test };
+  if (tags.includes(marker)) return { ok: true, status: 200, code: "duplicate", test };
   if (!tags.includes(cfg.triggerTag)) return { ok: false, status: 409, code: "not_tagged" };
 
   // 2) Did they genuinely convert in a real sales pipeline?
@@ -135,30 +140,75 @@ export async function sendQualifiedLead(contactId: string, env: QlEnv, now = Dat
   const event = {
     event_name: cfg.eventName,
     event_time: Math.floor(wonAt / 1000),
-    event_id: `ql_${contactId}`, // stable per customer, so a repeat can never be a new conversion
+    // Stable per customer, so a repeat can never be a new conversion. Test events use their own id.
+    event_id: `${test ? "qltest" : "ql"}_${contactId}`,
     action_source: env.actionSource,
     user_data,
     custom_data: { conversion_type: "converted_customer" },
   };
 
-  const mRes = await fetch(`${env.metaBase}/${env.graphVersion}/${cfg.datasetId}/events`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // The access token travels in the body, not the URL, so it cannot end up in request logs.
-    body: JSON.stringify({ data: [event], access_token: env.metaToken, ...(test ? { test_event_code: env.testEventCode } : {}) }),
-    signal: AbortSignal.timeout(12000),
-    cache: "no-store",
-  });
-  if (!mRes.ok) {
-    console.error("[meta-ql] Meta rejected the event", mRes.status);
-    return { ok: false, status: 502, code: "meta_rejected" };
+  // 4) Claim this customer BEFORE sending. The marker is the lock: a second request (a GHL
+  //    retry, another server instance, the tag re-applied) sees it and stops. If the marker
+  //    cannot be saved, nothing is sent – so a failed GHL update can never cause a double send.
+  const claim = await ghl(env, "POST", `/contacts/${encodeURIComponent(contactId)}/tags`, { tags: [marker] });
+  if (!claim.ok) {
+    console.error("[meta-ql] could not save the 'sent' marker; nothing was sent", claim.status);
+    return { ok: false, status: 502, code: "ghl_unavailable" };
   }
 
-  // 4) Record that this customer has been sent. If this write fails we say so, so it is visible.
-  const tRes = await ghl(env, "POST", `/contacts/${encodeURIComponent(contactId)}/tags`, { tags: [cfg.sentTag] });
-  if (!tRes.ok) {
-    console.error("[meta-ql] event sent but the 'sent' tag could not be saved", tRes.status);
-    return { ok: false, status: 502, code: "sent_but_not_recorded" };
+  // 5) Send, and believe only what Meta confirms.
+  let meta: MetaReply = { httpStatus: 0 };
+  let confirmed = false;
+  try {
+    const mRes = await fetch(`${env.metaBase}/${env.graphVersion}/${cfg.datasetId}/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // The access token travels in the body, not the URL, so it cannot end up in request logs.
+      body: JSON.stringify({ data: [event], access_token: env.metaToken, ...(test ? { test_event_code: env.testEventCode } : {}) }),
+      signal: AbortSignal.timeout(12000),
+      cache: "no-store",
+    });
+    meta = await readMetaReply(mRes);
+    confirmed = mRes.ok && (meta.eventsReceived ?? 0) >= 1;
+  } catch {
+    meta = { httpStatus: 0, errorMessage: "request failed or timed out" };
   }
-  return { ok: true, status: 200, code: "sent", test };
+  // Safe to log: status, counts, Meta's own messages and trace id. No token, no customer data.
+  console.log("[meta-ql] meta response", JSON.stringify({ ...meta, test, confirmed, actionSource: env.actionSource }));
+
+  if (!confirmed) {
+    // Not confirmed by Meta: release the claim so the customer can be sent later.
+    const release = await ghl(env, "DELETE", `/contacts/${encodeURIComponent(contactId)}/tags`, { tags: [marker] }).catch(() => null);
+    if (!release || !release.ok) {
+      console.error("[meta-ql] event NOT confirmed and the 'sent' marker could not be removed – remove it by hand", release?.status ?? 0);
+      return { ok: false, status: 502, code: "meta_unconfirmed_marker_stuck", meta };
+    }
+    return { ok: false, status: 502, code: "meta_unconfirmed", meta };
+  }
+  return { ok: true, status: 200, code: "sent", test, meta };
+}
+
+/** Pulls only the non-sensitive parts out of Meta's reply. */
+async function readMetaReply(res: Response): Promise<MetaReply> {
+  const out: MetaReply = { httpStatus: res.status };
+  let body: Json = {};
+  try {
+    body = (await res.json()) as Json;
+  } catch {
+    return out;
+  }
+  const short = (v: unknown) => (typeof v === "string" ? v.slice(0, 300) : undefined);
+  if (typeof body.events_received === "number") out.eventsReceived = body.events_received;
+  if (Array.isArray(body.messages)) out.messages = body.messages.filter((m): m is string => typeof m === "string").map((m) => m.slice(0, 300));
+  out.fbtraceId = short(body.fbtrace_id);
+  const err = (body.error && typeof body.error === "object" ? body.error : null) as Json | null;
+  if (err) {
+    if (typeof err.code === "number") out.errorCode = err.code;
+    if (typeof err.error_subcode === "number") out.errorSubcode = err.error_subcode;
+    out.errorType = short(err.type);
+    // Meta's error text describes the problem (e.g. an invalid parameter); it does not echo hashed values back.
+    out.errorMessage = short(err.error_user_msg) ?? short(err.message);
+    out.fbtraceId = out.fbtraceId ?? short(err.fbtrace_id);
+  }
+  return out;
 }
