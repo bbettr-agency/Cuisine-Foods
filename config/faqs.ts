@@ -11,7 +11,7 @@ export const faqs: Record<string, Faq> = {
   "delivery-areas": {
     id: "delivery-areas",
     q: "Which areas do you deliver to?",
-    a: "We operate from branches in Gauteng (Centurion) and the Western Cape (Cape Town), serving restaurants, hotels, caterers and manufacturers across both provinces, with nationwide delivery available. Tell us your location and we'll confirm coverage.",
+    a: "We operate from branches in Gauteng (Centurion), the Western Cape (Cape Town) and KwaZulu-Natal (Queensburgh), serving restaurants, hotels, caterers and manufacturers, with nationwide delivery available. Tell us your location and we'll confirm coverage.",
   },
   "bulk-pricing": {
     id: "bulk-pricing",

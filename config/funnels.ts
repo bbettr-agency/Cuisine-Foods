@@ -88,7 +88,7 @@ export const funnels: Record<FunnelId, FunnelContent> = {
     },
     trustPoints: [`Branches in ${openProvincesAmp()}`, "Family-owned, proudly South African", "No-obligation quote"],
     benefits: [
-      { icon: Truck, title: "Nationwide delivery", body: "From our Centurion and Cape Town branches to every major metro – daily, weekly or monthly slots." },
+      { icon: Truck, title: "Nationwide delivery", body: "From our Centurion, Cape Town and Queensburgh branches to every major metro – daily, weekly or monthly slots." },
       { icon: ShieldCheck, title: "Consistent quality", body: "Same oil, same spec, every delivery, so your food tastes the same to every customer." },
       { icon: UserRound, title: "A real rep, not a call centre", body: "One person who knows your kitchen, volumes and schedule. No automated systems, no queue." },
     ],

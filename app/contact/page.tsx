@@ -14,7 +14,7 @@ import { EnquiryForm } from "@/components/funnel/enquiry-form";
 
 export const metadata: Metadata = buildMetadata({
   title: "Contact Cuisine Foods | Gauteng & Western Cape",
-  description: "Contact Cuisine Foods for bulk cooking oil supply or used cooking oil collection. Call, WhatsApp or request a quote. Branches in Centurion & Cape Town.",
+  description: "Contact Cuisine Foods for bulk cooking oil supply or used cooking oil collection. Call, WhatsApp or request a quote. Branches in Centurion, Cape Town & Queensburgh.",
   path: "/contact",
 });
 

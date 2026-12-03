@@ -108,36 +108,24 @@ const westernCape: Hub = {
 };
 
 /**
- * KwaZulu-Natal — third regional hub. The client has supplied an official OFFICE
- * ADDRESS, which is published wherever offices are listed. That is NOT a
- * confirmation of delivery or collection service in the region: status stays
- * "coming-soon", so no LocalBusiness schema, metro pages or operating claims are
- * emitted, and the province page stays noindex. Geo, local contact, GBP and
- * metros are still unknown and deliberately omitted.
+ * KwaZulu-Natal — third regional hub. Client-confirmed OPEN and fully operational
+ * (opened 1 December 2026), same hours as the other branches, office address as
+ * below. Supply and used-oil collection are confirmed; grease-trap and compliance
+ * reporting for the region are not, so they stay false.
  *
- * OPENING DAY (1 December 2026) — nothing switches by itself. When the client
- * confirms the office is operating:
- *   1. Set `status: "open"` below. That alone updates every status label, the
- *      "opening …" notes, the branch count and province lists (helpers at the
- *      bottom of this file), and makes /kwazulu-natal indexable.
- *   2. Add `geo` (exact pin) – required before a LocalBusiness node / branch card
- *      is emitted – plus confirmed hours, and `metros` if any.
- *   3. Rewrite the "expanding into" hero copy in views/kwazulu-natal-view.tsx and
- *      the literal branch wording in config/faqs.ts and app/about/page.tsx.
- *   4. Separately, and only once confirmed: add KwaZulu-Natal to the GHL
- *      "Location" field and routing, then to the quote form's province list.
+ * `geo` is deliberately absent: the exact map pin has not been verified and must not
+ * be guessed. Until it is added, KZN appears everywhere as an operating branch but
+ * gets no LocalBusiness schema node (physicalHubs() requires verified coordinates).
  */
 const kwaZuluNatal: Hub = {
   id: "kwazulu-natal",
   name: "KwaZulu-Natal",
   province: "KwaZulu-Natal",
   provinceSlug: "kwazulu-natal",
-  status: "coming-soon",
+  status: "open",
   terminology: "regional hub",
   services: { supply: true, ucoCollection: true, greaseTrap: false, complianceReporting: false },
   metros: [], // PENDING client — do not assume Durban / Pietermaritzburg
-  openingDate: "1 December 2026", // client-confirmed
-  opening: "Opening 1 December 2026 – Cuisine Foods' national coverage is expanding into KwaZulu-Natal.",
   address: {
     lines: ["Unit 4", "2 Isongo Road", "Queensmead Industrial", "Queensburgh", "KwaZulu-Natal", "4093"],
     street: "Unit 4, 2 Isongo Road, Queensmead Industrial",
@@ -150,7 +138,7 @@ const kwaZuluNatal: Hub = {
     embed: "https://www.google.com/maps?q=Unit+4,+2+Isongo+Road,+Queensmead+Industrial,+Queensburgh,+4093&output=embed",
     link: "https://www.google.com/maps/search/?api=1&query=Unit+4%2C+2+Isongo+Road%2C+Queensmead+Industrial%2C+Queensburgh%2C+4093",
   },
-  // geo / contact / gbpUrl intentionally omitted until verified.
+  // geo (exact pin) / local contact / gbpUrl intentionally omitted until verified.
 };
 
 export const coverage = {

@@ -1,6 +1,7 @@
 import { ArrowRight, Check, Phone } from "lucide-react";
 import { site } from "@/config/site";
 import { funnels, type FunnelContent } from "@/config/funnels";
+import { openProvincesAmp } from "@/config/coverage";
 import { telUrl, whatsappUrl, whatsappPrefill } from "@/config/conversion";
 import { PlaceholderImage } from "@/components/ui/placeholder-image";
 import { FunnelForm } from "@/components/funnel/funnel-form";
@@ -195,7 +196,7 @@ export function FunnelPage({ content: c }: { content: FunnelContent }) {
             <div className="text-sm text-paper/70">
               <a href={telUrl} className="inline-flex items-center gap-2 font-semibold text-paper hover:text-gold-300"><Phone className="h-4 w-4" /> {site.contact.phone.display}</a>
               <p className="mt-2">{site.contact.email}</p>
-              <p className="mt-2">Gauteng &amp; Western Cape branches · {site.contact.hours}</p>
+              <p className="mt-2">{openProvincesAmp(false)} branches · {site.contact.hours}</p>
             </div>
           </div>
         </div>
