@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, Clock } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { Container, Section } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Button } from "@/components/ui/button";
@@ -9,15 +9,16 @@ import { CtaBand } from "@/components/funnel/cta-band";
 import { JsonLd } from "@/components/seo/json-ld";
 import { breadcrumbSchema } from "@/lib/schema";
 import { getHub } from "@/config/coverage";
+import { site } from "@/config/site";
+import { quoteHref, telUrl } from "@/config/conversion";
 
 /**
- * KwaZuluNatalView — the coming-soon province page. While the hub status is
- * "coming-soon" it must NOT pose as an operating branch: no address, city,
- * phone, depot, schedule, LocalBusiness or operating claim. It states the
- * confirmed intent (supply + UCO collection are the confirmed national
- * capabilities), says "opening soon", and captures interest. The route itself
- * is noindex until status flips to "open" (see the page file). Everything here
- * derives from config/coverage.ts, so the page upgrades itself when KZN opens.
+ * KwaZuluNatalView — the KwaZulu-Natal province page. The branch is open and
+ * operating (client-confirmed). The page states only what is confirmed: the office
+ * address, the same hours as the other branches, and the two confirmed services
+ * (bulk supply and used-oil collection). No local phone number, metro list or
+ * collection schedule is published, and no LocalBusiness schema is emitted until
+ * the exact map pin is verified (see config/coverage.ts).
  */
 export function KwaZuluNatalView() {
   const hub = getHub("kwazulu-natal");
@@ -42,20 +43,18 @@ export function KwaZuluNatalView() {
           <Breadcrumbs items={crumbs} />
           <Reveal>
             <p className="eyebrow mb-3 inline-flex items-center gap-2">
-              <Clock className="h-4 w-4 text-gold-600" /> KwaZulu-Natal · Opening soon
+              <MapPin className="h-4 w-4 text-gold-600" /> KwaZulu-Natal · Regional branch
             </p>
-            <h1 className="max-w-3xl text-display text-ink">Cuisine Foods is expanding into KwaZulu-Natal</h1>
+            <h1 className="max-w-3xl text-display text-ink">Bulk cooking oil and used-oil collection in KwaZulu-Natal</h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-soft">
-              {hub?.opening ??
-                "Our national coverage is expanding into KwaZulu-Natal."}{" "}
-              We're establishing a regional presence to bring the same commercial oil supply and used-oil recovery
-              KwaZulu-Natal kitchens already ask us for.
+              Our KwaZulu-Natal branch in Queensburgh supplies commercial cooking oil and collects used cooking oil for
+              kitchens across the province – the same service our Gauteng and Western Cape branches provide.
             </p>
           </Reveal>
           <Reveal delay={0.08}>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Button href="/request-a-quote?intent=supply&region=KwaZulu-Natal" size="lg">Register your interest</Button>
-              <Button href="/locations" variant="outline" size="lg">See our national network</Button>
+              <Button href={quoteHref("supply")} size="lg">Get a Bulk Oil Quote</Button>
+              <Button href={quoteHref("uco")} variant="outline" size="lg">Arrange Used-Oil Collection</Button>
             </div>
           </Reveal>
         </Container>
@@ -63,10 +62,10 @@ export function KwaZuluNatalView() {
 
       <Section>
         <div className="mx-auto max-w-3xl">
-          <SectionHeading eyebrow="What's coming" title="What we'll bring to KwaZulu-Natal" />
+          <SectionHeading eyebrow="What we do here" title="Our services in KwaZulu-Natal" />
           <p className="mt-6 text-lg leading-relaxed text-ink-soft">
-            KwaZulu-Natal will join Gauteng and the Western Cape as a regional hub in our national network. The
-            confirmed services for the region are:
+            KwaZulu-Natal is a regional branch in our national network, alongside Gauteng and the Western Cape. From
+            here we offer:
           </p>
           <ul className="mt-6 space-y-3">
             {confirmed.map((s) => (
@@ -76,9 +75,18 @@ export function KwaZuluNatalView() {
             ))}
           </ul>
           <p className="mt-8 rounded-[var(--radius)] border border-gold-500/30 bg-gold-100/40 p-5 text-sm leading-relaxed text-ink-soft">
-            We're being upfront: we haven't opened the KwaZulu-Natal hub yet, so we're not publishing a depot address,
-            local phone number or collection schedule we can't stand behind. Register your interest and we'll be in
-            touch as the region goes live.
+            {hub?.address ? (
+              <>
+                <span className="font-semibold text-ink">Our KwaZulu-Natal office:</span> {hub.address.lines.join(", ")}.{" "}
+                {hub.map ? (
+                  <a href={hub.map.link} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 hover:underline">Open in Google Maps</a>
+                ) : null}
+                <br />
+              </>
+            ) : null}
+            <span className="font-semibold text-ink">Hours:</span> {site.contact.hours}. Call{" "}
+            <a href={telUrl} className="font-semibold text-brand-700 hover:underline">{site.contact.phone.display}</a> or send
+            an enquiry and our team will confirm delivery and collection for your area.
           </p>
         </div>
       </Section>
@@ -86,7 +94,7 @@ export function KwaZuluNatalView() {
       <Section alt className="border-t border-line">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-lg leading-relaxed text-ink-soft">
-            Already operating in Gauteng or the Western Cape? Explore our{" "}
+Kitchens in other provinces? Explore our{" "}
             <Link href="/gauteng" className="font-semibold text-brand-700 hover:underline">Gauteng</Link> and{" "}
             <Link href="/western-cape" className="font-semibold text-brand-700 hover:underline">Western Cape</Link>{" "}
             coverage, or see the whole{" "}
@@ -96,10 +104,10 @@ export function KwaZuluNatalView() {
       </Section>
 
       <CtaBand
-        title="Opening soon in KwaZulu-Natal"
-        body="Register your interest now and we'll contact you as supply and collection go live in your area."
-        primaryLabel="Register your interest"
-        primaryHref="/request-a-quote?intent=supply&region=KwaZulu-Natal"
+        title="Supply and collection in KwaZulu-Natal"
+        body="Tell us what your kitchen needs and our team will come back to you with a quote or a collection arrangement."
+        primaryLabel="Get a Bulk Oil Quote"
+        primaryHref={quoteHref("supply")}
       />
     </>
   );
