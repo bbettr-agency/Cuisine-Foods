@@ -1,0 +1,38 @@
+# Production monitor (read-only). Runs only from the default branch.
+#   every hour            website, SSL certificate, form API health
+#   weekdays 08:40, 13:40 SAST   GHL: website enquiries, duplicates, allocation queue
+# A technical failure fails the run and is sent to ALERT_WEBHOOK_URL. See docs/RELIABILITY.md.
+name: Production monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+    - cron: "40 6,11 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: "site, crm or all"
+        default: "all"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-monitor-${{ github.event.schedule || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run checks
+        env:
+          MONITOR_GHL_TOKEN: ${{ secrets.MONITOR_GHL_TOKEN }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          CHECKS: ${{ github.event.inputs.checks || (github.event.schedule == '17 * * * *' && 'site') || 'crm' }}
+        run: node scripts/monitor.mjs --checks "$CHECKS"
