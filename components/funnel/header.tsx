@@ -16,6 +16,13 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const pathname = usePathname();
+  // "Home" leads the menu on every page except the homepage itself. The pathname is
+  // known during server rendering, so the link never appears or disappears after load.
+  const showHome = pathname !== "/";
+  // Desktop menu items. With the extra "Home" item the row is one item wider, so inner
+  // pages use slightly tighter side padding to keep every label on a single line.
+  const navItem = "rounded-full py-2 text-sm font-medium text-paper/75 transition-colors hover:text-paper";
+  const navPad = showHome ? "px-2" : "px-3";
 
   // Compress the (black) navbar once the visitor scrolls in. Hysteresis – enter
   // at 64px, leave at 24px – so a scroll resting near the threshold can't flicker
@@ -74,12 +81,20 @@ export function Header() {
 
         {/* Desktop nav */}
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+          {showHome && (
+            <Link
+              href="/"
+              className={cn(navItem, navPad)}
+            >
+              Home
+            </Link>
+          )}
           {headerNav.map((group) =>
             group.links.length === 0 ? (
               <Link
                 key={group.label}
                 href={group.href ?? "#"}
-                className="rounded-full px-3 py-2 text-sm font-medium text-paper/75 transition-colors hover:text-paper"
+                className={cn(navItem, navPad)}
               >
                 {group.label}
               </Link>
@@ -91,7 +106,7 @@ export function Header() {
                 onMouseLeave={() => setOpenGroup(null)}
               >
                 <button
-                  className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-sm font-medium text-paper/75 transition-colors hover:text-paper"
+                  className={cn("inline-flex items-center gap-1", navItem, navPad)}
                   aria-expanded={openGroup === group.label}
                   onClick={() => setOpenGroup(openGroup === group.label ? null : group.label)}
                 >
@@ -160,6 +175,13 @@ export function Header() {
           )}
         >
           <nav aria-label="Mobile" className="container-x py-6">
+            {showHome && (
+              <div className="border-b border-line py-2">
+                <Link href="/" className="block py-2 text-base font-semibold text-ink">
+                  Home
+                </Link>
+              </div>
+            )}
             {headerNav.map((group) => (
               <div key={group.label} className="border-b border-line py-2">
                 {group.links.length === 0 ? (
