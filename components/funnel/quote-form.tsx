@@ -112,7 +112,7 @@ export function QuoteForm({ service, onUseStandardForm }: { service: QuoteServic
       const res = await fetch("/api/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...v, website, elapsedMs: Date.now() - startedAt.current, attribution: { ...attribution.current, ...captureAttribution() } }),
+        body: JSON.stringify({ ...v, website, elapsedMs: Date.now() - startedAt.current, submissionId: eventId.current, attribution: { ...attribution.current, ...captureAttribution() } }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: QuoteErrors };
       if (res.ok && data.ok === true) {

@@ -1,0 +1,22 @@
+{
+  "site": "https://cuisinefoods.co.za",
+  "pages": ["/", "/quote/buy", "/quote/collect", "/contact", "/request-a-quote", "/used-cooking-oil-collection", "/sitemap.xml"],
+  "sslMinDays": 14,
+  "ghlLocationId": "HzftIvKXZGCy4lvw09vh",
+  "attributionFieldId": "sxUePgtfySBUhbMvDQPq",
+  "websiteFormTag": "cuisine-custom-form-submitted",
+  "repeatEnquiryTag": "cuisine-repeat-enquiry",
+  "websiteSourcePrefix": "Website",
+  "ignoreEnquiriesBefore": "2026-12-11T00:00:00Z",
+  "lookbackDays": 14,
+  "opportunityGraceMinutes": 30,
+  "repeatTagGraceMinutes": 30,
+  "duplicateWindowMinutes": 10,
+  "allocation": {
+    "pipelineNamePrefix": "⭐",
+    "thresholdWorkingHours": 9,
+    "workdayStartHour": 8,
+    "workdayEndHour": 17,
+    "utcOffsetHours": 2
+  }
+}

@@ -24,6 +24,14 @@ export const WHATSAPP_PROVINCE_VALUE: Record<string, string> = { "North West": "
 
 export const WHATSAPP_LEAD_SOURCE = "Website WhatsApp Popup";
 
+/**
+ * Meta event sent after a WhatsApp popup submission the server confirmed (never on a
+ * click or on opening WhatsApp). "Contact" is the current behaviour. "Lead" is prepared
+ * and waits for approval: the standard Lead event, at most one per browser session, and
+ * not sent if the quote form already sent a Lead in that session. See docs/RELIABILITY.md.
+ */
+export const WHATSAPP_META_EVENT: "Contact" | "Lead" = "Contact";
+
 export const whatsappPopupCopy = {
   eyebrow: "WhatsApp Cuisine Foods",
   title: "Before we open WhatsApp",

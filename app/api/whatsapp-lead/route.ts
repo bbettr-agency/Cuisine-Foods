@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ATTRIBUTION_KEYS } from "@/config/quote-form";
 import { WHATSAPP_LEAD_SOURCE, WHATSAPP_PROVINCES, WHATSAPP_PROVINCE_VALUE } from "@/config/whatsapp-popup";
 import { normalisePhone } from "@/lib/quote-validate";
+import { attributionLines, sastNow, technicalAlert } from "@/lib/technical-alert";
 
 /**
  * POST /api/whatsapp-lead — receives the WhatsApp popup's five fields and forwards
@@ -33,6 +34,11 @@ function rateLimited(ip: string): boolean {
   hits.set(ip, recent);
   if (hits.size > 5000) hits.clear();
   return recent.length > MAX_PER_WINDOW;
+}
+
+/** GET /api/whatsapp-lead — configuration self-check for monitoring. Sends nothing and returns no secret. */
+export async function GET() {
+  return NextResponse.json({ configured: Boolean(process.env.GHL_WHATSAPP_WEBHOOK_URL) });
 }
 
 export async function POST(request: Request) {
@@ -99,6 +105,20 @@ export async function POST(request: Request) {
     whatsapp_number: clean(raw.whatsappNumber, 20),
     marketing_opt_in: false, // this popup never opts anyone into marketing
     ...attribution,
+    // The same text the quote form writes to the "Website attribution" contact field, ready
+    // to map as ONE value (the workflow writes it only where that field is still empty).
+    website_attribution: attributionLines(attribution),
+    // This enquiry in full, ready to map into ONE "Add note" action, so the latest enquiry
+    // and its attribution are kept on the contact without overwriting anything older.
+    enquiry_note: [
+      "NEW WEBSITE ENQUIRY – WhatsApp popup",
+      `Received: ${sastNow()}`,
+      `Contact given: ${firstName} ${lastName} · ${phone} · ${email}`,
+      `Province: ${province}`,
+      `Page: ${clean(raw.page, 200)}`,
+      `WhatsApp button message: ${clean(raw.whatsappMessage, 300)}`,
+      ...(Object.keys(attribution).length > 0 ? ["Attribution of this enquiry:", attributionLines(attribution)] : []),
+    ].join("\n"),
     submitted_at: new Date().toISOString(),
     ...(raw.test === true ? { test: true } : {}),
   };
@@ -113,12 +133,14 @@ export async function POST(request: Request) {
     });
     if (!res.ok) {
       console.error("[whatsapp-lead] webhook rejected the request", res.status);
+      await technicalAlert("whatsapp-lead", "GHL webhook rejected the request", res.status);
       return fail(502, "upstream");
     }
     if (submissionId) delivered.set(submissionId, now);
     return NextResponse.json({ ok: true });
   } catch {
     console.error("[whatsapp-lead] webhook request failed or timed out");
+    await technicalAlert("whatsapp-lead", "GHL webhook unreachable or timed out");
     return fail(502, "upstream");
   }
 }
