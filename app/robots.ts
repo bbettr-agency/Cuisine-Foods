@@ -31,7 +31,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "*", allow: "/", disallow },
       ...AI_AND_SEARCH_BOTS.map((userAgent) => ({ userAgent, allow: "/", disallow })),
     ],
+    // No "Host:" line: it is not part of the robots.txt standard and Google reports it as an unknown directive.
     sitemap: `${site.url}/sitemap.xml`,
-    host: site.url,
   };
 }
