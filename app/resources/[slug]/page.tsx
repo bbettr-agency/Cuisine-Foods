@@ -7,10 +7,11 @@ import { buildMetadata } from "@/lib/metadata";
 import { breadcrumbSchema } from "@/lib/schema";
 import { JsonLd } from "@/components/seo/json-ld";
 import { PageHero } from "@/components/sections/page-hero";
-import { Section } from "@/components/ui/container";
+import { Container, Section } from "@/components/ui/container";
 import { Reveal, RevealGroup } from "@/components/ui/reveal";
 import { CtaBand } from "@/components/funnel/cta-band";
 import { ArticleView } from "@/views/article";
+import { GoogleFavorites } from "@/components/shared/google-favorites";
 
 type ClusterKey = keyof typeof clusters;
 
@@ -57,6 +58,9 @@ export default function Page({ params }: { params: { slug: string } }) {
             ))}
           </RevealGroup>
         </Section>
+        <Container className="pb-16 lg:pb-24">
+          <GoogleFavorites />
+        </Container>
         <CtaBand />
       </>
     );

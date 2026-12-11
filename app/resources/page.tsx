@@ -5,11 +5,12 @@ import { articles, clusters, articlesInCluster } from "@/config/resources";
 import { buildMetadata } from "@/lib/metadata";
 import { breadcrumbSchema } from "@/lib/schema";
 import { JsonLd } from "@/components/seo/json-ld";
-import { Section } from "@/components/ui/container";
+import { Container, Section } from "@/components/ui/container";
 import { PageHero } from "@/components/sections/page-hero";
 import { Reveal, RevealGroup } from "@/components/ui/reveal";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { CtaBand } from "@/components/funnel/cta-band";
+import { GoogleFavorites } from "@/components/shared/google-favorites";
 
 export const metadata: Metadata = buildMetadata({
   title: "Resources for Professional Kitchens | Cuisine Foods",
@@ -52,6 +53,9 @@ export default function ResourcesPage() {
           </RevealGroup>
         </Section>
       ))}
+      <Container className="pb-16 lg:pb-24">
+        <GoogleFavorites />
+      </Container>
       <CtaBand />
     </>
   );

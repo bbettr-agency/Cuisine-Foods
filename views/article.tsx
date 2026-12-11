@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { FaqSection } from "@/components/sections/faq-section";
 import { RelatedLinks } from "@/components/sections/related-links";
 import { CtaBand } from "@/components/funnel/cta-band";
+import { GoogleFavorites } from "@/components/shared/google-favorites";
 
 export function ArticleView({ article }: { article: Article }) {
   const cluster = clusters[article.cluster];
@@ -106,6 +107,10 @@ export function ArticleView({ article }: { article: Article }) {
           )}
         </Container>
       </article>
+
+      <Container className="mt-12 max-w-prose pb-16 lg:pb-24">
+        <GoogleFavorites />
+      </Container>
 
       <FaqSection ids={article.faqIds} alt />
       {related.length > 0 && <RelatedLinks title={`More on ${cluster.title.toLowerCase()}`} items={related} />}
