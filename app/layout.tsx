@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 import { site } from "@/config/site";
@@ -14,8 +14,24 @@ import { ChromeGate } from "@/components/funnel/chrome-gate";
 import { AttributionCapture } from "@/components/funnel/funnel-link";
 import { WhatsAppLeadPopup } from "@/components/funnel/whatsapp-lead-popup";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap", weight: ["600", "700", "800"] });
+// Inter and Plus Jakarta Sans, self-hosted from app/fonts (the same Latin variable files
+// Google Fonts serves). Loading them with next/font/google made every uncached build depend
+// on a live Google Fonts response, and Next 14.2 fails the whole build when that response
+// comes back in a form it cannot parse ("Cannot read properties of null (reading '1')").
+const inter = localFont({
+  src: "./fonts/inter-latin-variable.woff2",
+  weight: "100 900",
+  style: "normal",
+  variable: "--font-inter",
+  display: "swap",
+});
+const jakarta = localFont({
+  src: "./fonts/plus-jakarta-sans-latin-variable.woff2",
+  weight: "600 800",
+  style: "normal",
+  variable: "--font-jakarta",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),

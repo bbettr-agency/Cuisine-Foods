@@ -1,0 +1,46 @@
+# After a successful PRODUCTION deployment (reported to GitHub by Vercel), tell IndexNow
+# which public pages changed since the previous production deployment. Preview deployments
+# never run this. A failure here never affects the website or the deployment.
+name: IndexNow
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  submit:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          fetch-depth: 0
+
+      - name: Find the previous successful production deployment
+        id: prev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CURRENT: ${{ github.event.deployment.sha }}
+        run: |
+          prev=""
+          for row in $(gh api "repos/$REPO/deployments?environment=Production&per_page=20" --jq '.[] | "\(.id):\(.sha)"'); do
+            id="${row%%:*}"; sha="${row##*:}"
+            [ "$sha" = "$CURRENT" ] && continue
+            state=$(gh api "repos/$REPO/deployments/$id/statuses?per_page=1" --jq '.[0].state // ""')
+            if [ "$state" = "success" ]; then prev="$sha"; break; fi
+          done
+          echo "sha=$prev" >> "$GITHUB_OUTPUT"
+          echo "previous production deployment: ${prev:-none}"
+
+      - name: Submit changed pages to IndexNow
+        if: steps.prev.outputs.sha != ''
+        env:
+          PREV: ${{ steps.prev.outputs.sha }}
+        run: node scripts/indexnow.mjs --since "$PREV"

@@ -1,0 +1,13 @@
+{
+  "host": "cuisinefoods.co.za",
+  "key": "b3119f9d11d6ca45f7469f81cb590e90",
+  "endpoint": "https://api.indexnow.org/indexnow",
+  "sitemap": "https://cuisinefoods.co.za/sitemap.xml",
+  "lastModifiedFile": "config/last-modified.json",
+  "exclude": [
+    "/api/",
+    "/thank-you",
+    "/quote",
+    "/privacy-policy"
+  ]
+}
