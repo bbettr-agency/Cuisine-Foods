@@ -1,7 +1,8 @@
-# Production monitor (read-only). Runs only from the default branch.
-#   every hour            website, SSL certificate, form API health
-#   weekdays 08:40, 13:40 SAST   GHL: website enquiries, duplicates, allocation queue
-# A technical failure fails the run and is sent to ALERT_WEBHOOK_URL. See docs/RELIABILITY.md.
+# Production monitor (read-only, technical failures only). Runs only from the default branch.
+#   every hour                   website, SSL certificate, form API health
+#   weekdays 08:40, 13:40 SAST   GHL: website enquiries missing an opportunity or attribution, duplicates
+# A new failure is sent to ALERT_WEBHOOK_URL (emails Bbettr Agency) and fails the run; the same
+# failure is repeated at most every six hours. See docs/RELIABILITY.md.
 name: Production monitor
 
 on:
@@ -30,9 +31,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Restore what was already alerted
+        uses: actions/cache/restore@v4
+        with:
+          path: .monitor-state.json
+          key: monitor-state-${{ github.run_id }}
+          restore-keys: monitor-state-
       - name: Run checks
         env:
           MONITOR_GHL_TOKEN: ${{ secrets.MONITOR_GHL_TOKEN }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          MONITOR_STATE_FILE: .monitor-state.json
           CHECKS: ${{ github.event.inputs.checks || (github.event.schedule == '17 * * * *' && 'site') || 'crm' }}
         run: node scripts/monitor.mjs --checks "$CHECKS"
+      - name: Remember what was alerted
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .monitor-state.json
+          key: monitor-state-${{ github.run_id }}

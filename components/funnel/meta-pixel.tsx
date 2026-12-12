@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { metaPixel } from "@/config/quote-form";
-import { WHATSAPP_META_EVENT } from "@/config/whatsapp-popup";
 import { cn } from "@/lib/utils";
 
 type Fbq = (...args: unknown[]) => void;
@@ -13,7 +12,6 @@ declare global {
 }
 
 const CONSENT_KEY = "cf_ad_consent";
-const LEAD_SENT = "cf_lead_sent"; // set when a Lead event went out in this browser session
 type Consent = "granted" | "denied" | "unknown";
 
 function readConsent(): Consent {
@@ -116,14 +114,12 @@ export function trackLead(eventId: string, service: string) {
   try {
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    sessionStorage.setItem(LEAD_SENT, "1");
   } catch {}
   window.fbq("track", "Lead", { content_name: service }, { eventID: eventId });
 }
 
 /**
- * WhatsApp popup: one event (WHATSAPP_META_EVENT – "Contact" today, "Lead" once approved),
- * sent only after the server confirmed the details
+ * WhatsApp popup: a "Contact" event, sent only after the server confirmed the details
  * were delivered, only where the pixel is already running with the visitor's consent,
  * and once per submission. It is NOT the quote form's Lead event and carries no
  * personal details.
@@ -134,13 +130,24 @@ export function trackWhatsAppContact(eventId: string) {
   try {
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    if (WHATSAPP_META_EVENT === "Lead") {
-      // One Lead per visit: skip it if this session already sent one (quote form or popup).
-      if (sessionStorage.getItem(LEAD_SENT)) return;
-      sessionStorage.setItem(LEAD_SENT, "1");
-    }
   } catch {}
-  window.fbq("track", WHATSAPP_META_EVENT, { content_name: "whatsapp" }, { eventID: eventId });
+  window.fbq("track", "Contact", { content_name: "whatsapp" }, { eventID: eventId });
+}
+
+/**
+ * WhatsApp popup, once WHATSAPP_META_EVENT is "Lead": the standard Lead event. Call it ONLY
+ * after /api/whatsapp-lead/confirm answered captured:true. Same consent rule as above;
+ * de-duplicated on the submission ID (here and, through eventID, at Meta) – a later,
+ * separate enquiry has its own ID and sends its own Lead.
+ */
+export function trackWhatsAppLead(eventId: string) {
+  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || readConsent() !== "granted") return;
+  const key = `cf_wa_${eventId}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {}
+  window.fbq("track", "Lead", { content_name: "whatsapp" }, { eventID: eventId });
 }
 
 /**

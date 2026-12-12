@@ -3,6 +3,7 @@ import { ATTRIBUTION_KEYS } from "@/config/quote-form";
 import { WHATSAPP_LEAD_SOURCE, WHATSAPP_PROVINCES, WHATSAPP_PROVINCE_VALUE } from "@/config/whatsapp-popup";
 import { normalisePhone } from "@/lib/quote-validate";
 import { attributionLines, sastNow, technicalAlert } from "@/lib/technical-alert";
+import { confirmToken } from "@/lib/whatsapp-confirm";
 
 /**
  * POST /api/whatsapp-lead — receives the WhatsApp popup's five fields and forwards
@@ -137,7 +138,9 @@ export async function POST(request: Request) {
       return fail(502, "upstream");
     }
     if (submissionId) delivered.set(submissionId, now);
-    return NextResponse.json({ ok: true });
+    // Proof of this accepted submission, for /api/whatsapp-lead/confirm (CRM-verified Lead event).
+    const secret = process.env.GHL_API_TOKEN;
+    return NextResponse.json({ ok: true, ...(secret && submissionId ? { confirm: confirmToken(secret, submissionId, email, phone, now) } : {}) });
   } catch {
     console.error("[whatsapp-lead] webhook request failed or timed out");
     await technicalAlert("whatsapp-lead", "GHL webhook unreachable or timed out");
