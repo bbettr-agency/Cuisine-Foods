@@ -125,35 +125,33 @@ does not, those enquiries would not send a Lead.
 
 ---
 
-## 5. Google Analytics 4 – plan (nothing built)
+## 5. Google Analytics 4 (built on the development branch, not deployed)
 
-**Existing property:** none is referenced on the live site, in the code or in the project
-documents. Please check analytics.google.com (Admin → Property → Data streams) and
-tagmanager.google.com under the Google login that verified Search Console. If a GA4 property
-for cuisinefoods.co.za exists, reuse it.
+Switched on by `NEXT_PUBLIC_GA_MEASUREMENT_ID` (Vercel, then redeploy). Without it nothing
+renders and nothing loads.
 
-**Needed from you:** the Measurement ID (`G-XXXXXXXXXX`) of the existing or new web data
-stream. No account access is needed for the build. To confirm reports afterwards, Viewer
-access for one Bbettr login is enough.
+**Consent:** a separate "Allow visitor statistics?" banner on every page, remembered in
+`cf_analytics_consent`. Until the visitor allows it, nothing from Google is loaded. Advertising
+signals stay denied in Google's consent settings. On enquiry pages the advertising banner is
+asked first and this one waits, so only one question shows at a time. The reset button on the
+Privacy Policy page clears both choices.
 
-**Build (small):** gtag.js loaded directly (no Tag Manager), ID in `NEXT_PUBLIC_GA_MEASUREMENT_ID`.
+**Before switching on:** the Privacy Policy's cookie section must mention Google Analytics
+(wording to be approved).
 
-| Requirement | How |
+| Measurement | Source |
 |---|---|
-| Traffic, acquisition, organic, paid | Standard GA4 reports from page views plus the UTMs already on ad links. Link Search Console in GA4 Admin. Link Google Ads only if it is used. |
-| Funnel entry | Event `funnel_start` on `/quote`, `/quote/buy`, `/quote/collect` (parameter `service`). |
-| Funnel progression | Event `form_step` with `step` 1, 2, 3 and `service`. |
-| Successful form submission | Event `generate_lead` with `method: form`, sent at the same point as the Meta Lead (after the server confirmed). |
-| Successful WhatsApp capture | Event `generate_lead` with `method: whatsapp`, after the server confirmed. |
-| Conversion rates | Mark `generate_lead` as a key event; one saved funnel exploration: session → funnel_start → form_step 2 → form_step 3 → generate_lead. |
+| Visitors, traffic sources, paid and organic, page performance | Standard GA4 reports (page views, UTMs already on ad links). Link Search Console in GA4 Admin. |
+| Funnel entry | `funnel_start` on `/quote`; `form_step` with `step: 1` on each form page |
+| Funnel progression | `form_step` (`step` 1–3, `service`) |
+| Form abandonment | `form_start` (first answer) and the highest `form_step` reached without a `generate_lead` |
+| Failed submissions | `form_submit_failed` |
+| Successful form submission | `generate_lead` (`method: form`, `service`) – only after the server confirmed |
+| Successful WhatsApp capture | `whatsapp_popup_open`, then `generate_lead` (`method: whatsapp`) – only after the server confirmed |
+| Conversion rates | Mark `generate_lead` as a key event; one funnel exploration: form_step 1 → 2 → 3 → generate_lead |
 
-No personal information is sent to GA4.
-
-**Consent (approved):** separate analytics consent. Google Consent Mode v2 with everything denied by default. `analytics_storage` is
-granted only by an analytics choice; `ad_storage`, `ad_user_data` and `ad_personalization`
-follow the existing advertising choice (`cf_ad_consent`), kept separate. This needs one extra
-line or option in the existing consent banner, and the banner would have to appear on all
-pages rather than only enquiry pages.
+Only people who allow statistics are counted, so totals will be lower than real traffic.
+No personal information is sent.
 
 ---
 

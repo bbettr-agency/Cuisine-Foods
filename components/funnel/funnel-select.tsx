@@ -6,6 +6,7 @@ import { FunnelHeader } from "@/components/funnel/funnel-header";
 import { FunnelFooter } from "@/components/funnel/funnel-footer";
 import { FunnelLink } from "@/components/funnel/funnel-link";
 import { MetaPixel } from "@/components/funnel/meta-pixel";
+import { FunnelStart } from "@/components/funnel/funnel-start";
 
 /**
  * FunnelSelect — /quote, the single entry point of the funnel system. Two equal,
@@ -18,6 +19,7 @@ export function FunnelSelect() {
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
       {/* One PageView for the selection page (inert unless the pixel is enabled). No GHL embed here, so no double count. */}
       <MetaPixel />
+      <FunnelStart service="select" />
       <FunnelHeader />
 
       <section className="relative flex-1 overflow-hidden">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Loader2, X } from "lucide-react";
 import { WHATSAPP_META_EVENT, WHATSAPP_PROVINCES, whatsappPopupCopy as copy } from "@/config/whatsapp-popup";
 import { captureAttribution } from "@/lib/attribution";
+import { trackEvent } from "@/components/shared/analytics";
 import { trackWhatsAppContact, trackWhatsAppLead } from "@/components/funnel/meta-pixel";
 
 /**
@@ -67,6 +68,7 @@ export function WhatsAppLeadPopup() {
       submissionId.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       sending.current = false;
       if (!dialogRef.current?.open) dialogRef.current?.showModal();
+      trackEvent("whatsapp_popup_open");
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
@@ -119,6 +121,7 @@ export function WhatsAppLeadPopup() {
       return;
     }
     setStatus("done");
+    trackEvent("generate_lead", { method: "whatsapp" });
     if (WHATSAPP_META_EVENT === "Lead") {
       // Lead only once GHL is seen to hold the enquiry. Runs in the background; WhatsApp opens meanwhile.
       const id = submissionId.current;

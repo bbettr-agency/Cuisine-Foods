@@ -79,6 +79,7 @@ export function MetaPixel({ aboveStickyCta = false, side = "right" }: { aboveSti
   return (
     <div
       role="dialog"
+      data-ad-consent-banner
       aria-label="Advertising measurement"
       className={cn(
         "fixed inset-x-3 z-[60] mx-auto max-w-md rounded-2xl border border-line bg-surface p-4 shadow-lift sm:inset-x-auto",
@@ -164,6 +165,7 @@ export function ResetAdChoice() {
         onClick={() => {
           try {
             localStorage.removeItem(CONSENT_KEY);
+            localStorage.removeItem("cf_analytics_consent"); // the separate visitor-statistics choice
           } catch {}
           setDone(true);
         }}

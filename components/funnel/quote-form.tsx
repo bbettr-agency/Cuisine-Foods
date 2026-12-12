@@ -9,6 +9,7 @@ import { telUrl, whatsappUrl, whatsappPrefill } from "@/config/conversion";
 import { areaField, regionField, stepFields, validate, type QuoteErrors, type QuotePayload } from "@/lib/quote-validate";
 import { captureAttribution } from "@/lib/attribution";
 import { trackLead } from "@/components/funnel/meta-pixel";
+import { trackEvent } from "@/components/shared/analytics";
 import { cn } from "@/lib/utils";
 
 /**
@@ -61,7 +62,18 @@ export function QuoteForm({ service, onUseStandardForm }: { service: QuoteServic
     attribution.current = captureAttribution();
   }, []);
 
+  // GA4 (inert unless analytics is on and allowed): which step is on screen, and the first
+  // answer given. Together with generate_lead these show where a form is abandoned.
+  const started = useRef(false);
+  useEffect(() => {
+    trackEvent("form_step", { service, step: step + 1 });
+  }, [service, step]);
+
   const set = <K extends keyof QuotePayload>(key: K, value: QuotePayload[K]) => {
+    if (!started.current) {
+      started.current = true;
+      trackEvent("form_start", { service });
+    }
     setV((prev) => {
       const next = { ...prev, [key]: value };
       // Same dependency chain as the official form: a new province/region clears what hung off the old one.
@@ -118,6 +130,7 @@ export function QuoteForm({ service, onUseStandardForm }: { service: QuoteServic
       if (res.ok && data.ok === true) {
         setStatus("done");
         trackLead(eventId.current, service); // only here: after the server confirmed the save
+        trackEvent("generate_lead", { method: "form", service });
       } else if (data.code === "invalid" && data.errors) {
         setErrors(data.errors);
         const firstBad = stepFields.findIndex((keys) => keys.some((k) => data.errors?.[k]));
@@ -125,6 +138,7 @@ export function QuoteForm({ service, onUseStandardForm }: { service: QuoteServic
         setStatus("idle");
       } else {
         setStatus(data.code === "not_configured" ? "not_connected" : "error");
+        trackEvent("form_submit_failed", { service });
       }
     } catch {
       setStatus("error");
