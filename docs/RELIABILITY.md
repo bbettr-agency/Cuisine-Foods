@@ -1,20 +1,21 @@
-# Production reliability – prepared changes (11 Dec 2026)
+# Production reliability (updated 12 Dec 2026)
 
-**Status: prepared on the development branch. Not deployed. No GHL workflow changed. No test lead sent.**
+Decisions in force:
 
-Everything here is inert until someone switches it on:
+- Manual rep allocation, allocation reminders, stale-lead notices and returning-customer
+  handling are Cuisine Foods' own operational processes. **Nothing here monitors or changes them.**
+- Returning-customer behaviour on the quote form is **unchanged** (the visitor is offered the
+  standard GHL form). The repeat-enquiry code path exists but is **off and not approved**
+  (`GHL_REPEAT_ENQUIRY_ENABLED` is not set; no GHL workflow is to be created for it).
+- Meta QualifiedLead stays off.
 
-| Item | What switches it on | State today |
+| Item | What switches it on | State |
 |---|---|---|
-| WhatsApp attribution values in the webhook | Deploying the code (GHL ignores the two new values until they are mapped) | Not deployed |
-| Repeat enquiries from existing contacts | Vercel variable `GHL_REPEAT_ENQUIRY_ENABLED=true` | Off |
-| Failure alerts from the website | Vercel variable `ALERT_WEBHOOK_URL` | Off |
-| Scheduled monitor | Merging to `main` (GitHub runs schedules from the default branch only) + two GitHub secrets | Off |
-| Meta Lead event for WhatsApp | `WHATSAPP_META_EVENT = "Lead"` in `config/whatsapp-popup.ts` | "Contact" (unchanged) |
-| Meta QualifiedLead | Separate approval | Off |
-
-Manual rep allocation is Cuisine Foods' normal process. Nothing here changes it, and the
-monitor treats a lead waiting for the allocator as a reminder, never as a failure.
+| WhatsApp attribution values in the webhook | Deployed; GHL ignores them until mapped (§1) | Waiting for the GHL mapping |
+| Failure alerts from the website | Vercel variable `ALERT_WEBHOOK_URL` | Off until set |
+| Scheduled monitor | Runs from `main`; needs two GitHub secrets | Site checks run; CRM checks and alerts wait for the secrets |
+| Meta Lead event for WhatsApp | `WHATSAPP_META_EVENT = "Lead"` in `config/whatsapp-popup.ts` | "Contact" (unchanged) until verified |
+| GA4 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Not built into production yet |
 
 ---
 
@@ -59,108 +60,68 @@ note with its own attribution.
 
 ---
 
-## 2. Returning customers (repeat enquiries)
+## 2. Returning customers – no change
 
-### Behaviour when switched on
-1. The form asks GHL whether the email or phone already exists (as today).
-2. Existing contact → the server adds a **note** with the enquiry (service, business, oil type,
-   volume, location, date and time, attribution), then adds the tag **`cuisine-repeat-enquiry`**.
-3. The visitor sees the normal thank-you.
-4. Contact fields, existing tags, rep tag and every opportunity are untouched. The lead
-   workflows do not run again and no opportunity is created by the website.
-
-### Protection against duplicates and silent loss
-- The same submission sent twice (double click, retry) is confirmed once and not repeated.
-- A "returning" contact that this form created less than ten minutes ago is the same enquiry
-  being retried: it is confirmed, with no note and no second alert.
-- The note is written before the tag. If the note fails, the visitor sees the failure screen
-  and the agency is alerted. If the tag fails, the note is already saved and the agency is
-  alerted that the rep was not told.
-- While the feature is **off**, a returning contact is still sent to the standard form, but
-  the agency now gets an alert each time, so it is no longer silent.
-- The monitor reports any contact still carrying `cuisine-repeat-enquiry` after 30 minutes
-  (the alert workflow did not run).
-
-### GHL: ONE new workflow, "Website – repeat enquiry alert" (nothing existing changes)
-1. **Trigger:** Contact Tag → Tag Added → `cuisine-repeat-enquiry` (tag exists, ID `54Ya8V1NSc2W5zKODEGM`).
-2. **Settings:** Allow re-entry = ON.
-3. **If/Else on the contact's tags**, one branch per rep:
-   `luewelin's lead`, `paul's lead`, `schalk's lead`, `marina's lead`, `andrew's lead`,
-   `ettiene's lead`, plus Exsevia's tag if one is used.
-   - Each branch: **Internal Notification** (email + app notification) to that user.
-     Subject: `Existing customer sent a new website enquiry`.
-     Body: `{{contact.name}} has sent a new enquiry through the website. The details are in the newest note on the contact.`
-   - **None branch (no rep tag):** the same notification to the person who allocates leads.
-4. **Last action on every branch:** Remove Contact Tag `cuisine-repeat-enquiry`.
-5. No Create Opportunity action (see outstanding decision 2).
-
-### Switching on
-Publish the workflow, then set `GHL_REPEAT_ENQUIRY_ENABLED=true` on Vercel (Production) and
-redeploy. Verify with test scenario 7. Remove the variable to switch off again.
-Still unverified until that test: that the website's GHL token is allowed to add notes.
+An existing contact who submits the quote form is offered the standard GHL form, exactly as
+before. No note, tag, alert or workflow is involved. The prepared repeat-enquiry path stays
+disabled; do not set `GHL_REPEAT_ENQUIRY_ENABLED`.
 
 ---
 
-## 3. Monitoring
+## 3. Technical monitoring
 
-### Parts
+Technical failures only. Not covered, on purpose: allocation, rep follow-up, stale leads,
+returning customers, lead volume, and anything in the CRM from before the new website
+(`ignoreEnquiriesBefore` in `monitor.config.json`).
+
 | Part | Where it runs | Covers |
 |---|---|---|
 | `scripts/monitor.mjs --checks site` | GitHub Actions, hourly | Seven key pages load; http→https redirect; SSL certificate (alert under 14 days); quote form API health (token present, GHL accepts it); WhatsApp API configured |
-| `scripts/monitor.mjs --checks crm` | GitHub Actions, weekdays 08:40 and 13:40 SAST | Website enquiries with no opportunity after 30 min; website enquiries saved without attribution; repeat-enquiry alerts not picked up; duplicate opportunities for one contact in one pipeline within 10 min; allocation queue |
-| `lib/technical-alert.ts` | The website, at the moment a submission fails | Failed form and WhatsApp submissions, with the step and HTTP status |
+| `scripts/monitor.mjs --checks crm` | GitHub Actions, weekdays 08:40 and 13:40 SAST | New website contacts with no opportunity after 30 min; new website contacts saved without attribution; one contact given two opportunities in the same pipeline within 10 min |
+| `lib/technical-alert.ts` | The website, when a submission fails on the server | Failed form and WhatsApp submissions: route, failing step, HTTP status |
 
-Settings are in `monitor.config.json`.
+**Alerts** go to `ALERT_WEBHOOK_URL`, a GHL inbound webhook whose workflow emails
+info@bbettragency.com. Each alert says what failed and what to do; it contains counts and GHL
+contact IDs, never names, emails or phone numbers. The repository is public, so run logs carry
+counts only.
 
-### Two kinds of message
-- **Technical failure** – something is broken. Sent as `website_technical_alert`; the GitHub run fails.
-- **Allocation reminder** – a card has waited in a "⭐" pipeline for more than
-  `thresholdWorkingHours` (default 9 = one working day, Mon–Fri 08:00–17:00 SAST; public
-  holidays are not known). Sent as `allocation_reminder`; the run still passes.
+**Rate limits:** the website sends at most one alert per failing step every ten minutes per
+server instance. The monitor alerts a failure once, repeats it only every six hours while it
+lasts, and sends one "recovered" message when it clears.
 
-Lead volume is never checked. Alerts contain counts, the failing step and GHL record IDs –
-no names, emails or phone numbers. The repository is public, so run logs carry counts only.
+### GHL: ONE new workflow, "Website – technical alert"
+1. **Trigger:** Inbound Webhook. Copy its URL – this is `ALERT_WEBHOOK_URL`.
+2. **Action:** Internal Notification → Email → to custom email `info@bbettragency.com`.
+   Subject `Cuisine Foods website: {{inboundWebhookRequest.summary}}`
+   Body `{{inboundWebhookRequest.details}}` and `Time: {{inboundWebhookRequest.time}}`.
+   (If GHL refuses to send without a contact, add a Create/Update Contact step first with a
+   fixed internal contact such as "Website Monitor".)
+3. Publish.
 
-### Where alerts go – GHL: ONE new workflow, "Website – technical alert"
-1. **Trigger:** Inbound Webhook (new). Copy its URL – this is `ALERT_WEBHOOK_URL`.
-2. **Create/Update Contact:** a fixed internal contact, e.g. first name `Website`, last name
-   `Monitor`, email = a Bbettr monitoring address. (Used only so the notification has a contact
-   to attach to; confirm in the test whether GHL needs it.)
-3. **If/Else:** `{{inboundWebhookRequest.type}}` is `allocation_reminder`
-   - Yes: Internal Notification (email) to the allocator and Bbettr.
-     Subject `Leads waiting for allocation`, body `{{inboundWebhookRequest.details}}`.
-   - No: Internal Notification (email) to Bbettr only.
-     Subject `Cuisine Foods website: {{inboundWebhookRequest.summary}}`,
-     body `{{inboundWebhookRequest.details}}` and `{{inboundWebhookRequest.time}}`.
-
-If GHL itself is down this alert cannot be delivered; the failed GitHub run (GitHub emails the
-workflow's owner) is the second channel.
-
-### Verified
-- Run read-only against production and GHL on 11 Dec: all checks passed.
-- With thresholds lowered on a scratch copy it reported a missing page, two enquiries without
-  attribution and one card in the allocation queue, and delivered both alert types to a local receiver.
-- Working-hours arithmetic checked across a weekend and overnight.
-- Not verifiable here: the SSL check (this environment is behind a proxy) – it runs on GitHub.
+If GHL itself is down the alert cannot be delivered; the failed GitHub run is the second channel.
 
 ---
 
-## 4. Meta: Lead event for WhatsApp enquiries (proposal, prepared, not active)
+## 4. Meta: Lead event for WhatsApp enquiries (approved, OFF until verified)
 
-Today a confirmed popup submission sends `Contact`. Setting `WHATSAPP_META_EVENT = "Lead"` sends
-the standard `Lead` event instead, under these rules (already in the code):
+Today a confirmed popup submission sends `Contact`. With `WHATSAPP_META_EVENT = "Lead"`:
 
-- Only after the server confirmed GHL accepted the enquiry. Never on a click, never on opening
-  WhatsApp, never on "Continue to WhatsApp without submitting".
-- Only with advertising consent (the pixel does not exist otherwise).
-- Once per submission (event ID + session marker).
-- At most one Lead per browser session: if the quote form already sent a Lead, the popup does
-  not send a second one.
-- `content_name: "whatsapp"` so the two sources can be told apart in Events Manager.
+1. The popup submits; the server forwards it to GHL and returns a short-lived signed proof.
+2. WhatsApp opens as usual. In the background the page asks `/api/whatsapp-lead/confirm`.
+3. That route looks the contact up in GHL (read-only, up to three times over nine seconds)
+   and answers `captured: true` only if a contact with that email or phone exists **and was
+   created or updated after the submission**.
+4. Only then, and only with advertising consent, one `Lead` is sent with the submission ID as
+   its event ID and `content_name: "whatsapp"`.
+
+- De-duplicated by submission ID (in the browser and at Meta). A later, separate enquiry has
+  its own ID and sends its own Lead.
+- Never sent on a click, on opening WhatsApp, or on "Continue to WhatsApp without submitting".
 - The quote form's Lead event is unchanged.
 
-Limit to know about: "accepted" means GHL's webhook answered 200. It does not prove the
-workflow then created the contact; the monitor covers that side.
+Before switching on, the controlled test must confirm that GHL updates the contact's
+"updated" time for an enquiry from an existing contact once §1's mapping is in place; if it
+does not, those enquiries would not send a Lead.
 
 ---
 
@@ -188,12 +149,11 @@ access for one Bbettr login is enough.
 
 No personal information is sent to GA4.
 
-**Consent:** Google Consent Mode v2 with everything denied by default. `analytics_storage` is
+**Consent (approved):** separate analytics consent. Google Consent Mode v2 with everything denied by default. `analytics_storage` is
 granted only by an analytics choice; `ad_storage`, `ad_user_data` and `ad_personalization`
 follow the existing advertising choice (`cf_ad_consent`), kept separate. This needs one extra
 line or option in the existing consent banner, and the banner would have to appear on all
-pages rather than only enquiry pages – a small visible change that needs approval
-(outstanding decision 5).
+pages rather than only enquiry pages.
 
 ---
 
@@ -208,9 +168,8 @@ pages rather than only enquiry pages – a small visible change that needs appro
   reaches Meta at all. Pixel behaviour (one PageView, one Lead with event ID, nothing before
   consent, no personal data) is already proven on production by intercepted tests.
   Meta's Test Events tool only displays events; browser events sent while it is open are
-  still recorded in the dataset, so it does not make a live event harmless. If a receipt check
-  in Events Manager is wanted, do ONE extra consented submission while campaigns are paused
-  and watch it arrive in Test Events (outstanding decision 4).
+  still recorded in the dataset, so it does not make a live event harmless. No live test
+  conversion event is to be sent.
 - QualifiedLead stays off and is not tested.
 
 ### Scenarios
@@ -222,7 +181,7 @@ pages rather than only enquiry pages – a small visible change that needs appro
 | 4 | `/request-a-quote` form | Eastern Cape | New-province route |
 | 5 | WhatsApp popup | Northern Cape | New contact via popup, new-province route; provides the webhook sample for §1 |
 | 6 | WhatsApp popup | Western Cape | Where a WC popup enquiry lands |
-| 7 | Scenario 1's identity again on `/quote/buy` | Gauteng | 7a, repeat OFF: failure screen, standard form offered, agency alert. 7b, repeat ON (after its workflow is published): thank-you, note, rep notified once, tag removed, no new card |
+| 7 | Scenario 1's identity again on `/quote/buy` | Gauteng | Unchanged behaviour: failure screen, standard form offered, nothing written |
 | 8 | Scenario 1's identity on the WhatsApp popup | Gauteng | Source and attribution not overwritten, note added, new ⭐ card |
 
 ### What is recorded for each
@@ -233,7 +192,7 @@ pages rather than only enquiry pages – a small visible change that needs appro
 | Workflow ran, which branch | You | Workflow → Execution logs / Enrollment history |
 | Allocation | Allocator moves each card as usual | Claude reads time and target pipeline |
 | Rep notification received | Each rep confirms by reply | – |
-| Agency alerts (7a and one forced failure) | Bbettr inbox | – |
+| Agency alert | Bbettr inbox | One test alert sent to the alert webhook (no lead involved) |
 | Monitor | Claude | One manual run of the monitor after the tests |
 
 ### After
@@ -251,16 +210,11 @@ pages rather than only enquiry pages – a small visible change that needs appro
 |---|---|---|
 | `ALERT_WEBHOOK_URL` | Vercel (Production) and GitHub secret | From the new "Website – technical alert" workflow |
 | `MONITOR_GHL_TOKEN` | GitHub secret | New GHL private integration, read-only: View Contacts, View Opportunities |
-| `GHL_REPEAT_ENQUIRY_ENABLED=true` | Vercel (Production) | Only after §2's workflow is published |
 | GA4 Measurement ID | Vercel `NEXT_PUBLIC_GA_MEASUREMENT_ID` | You |
-| Bbettr monitoring email address; allocator's GHL user | Inside the two new GHL workflows | You |
 
 None of these are stored in the repository.
 
-## 8. Suggested order
-1. Approve and deploy the code (everything stays off).
-2. Build "Website – technical alert", add the two secrets and the Vercel variable → monitoring is live.
-3. Run scenarios 1–6, 7a and 8.
-4. Apply §1's changes to "Whatsapp Workflows" using the sample from scenario 5; repeat scenario 8.
-5. Build "Website – repeat enquiry alert", switch repeat enquiries on, run 7b.
-6. Decide on the Meta Lead switch; build GA4 once the Measurement ID is known.
+## 8. Rollback
+Production before this change: commit `51ef956`. To roll back, in Vercel → Deployments open
+the `51ef956` production deployment → "Instant Rollback" (or "Promote to Production").
+Nothing in GHL depends on the new code, so no GHL step is needed.

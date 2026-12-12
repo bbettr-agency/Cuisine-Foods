@@ -14,8 +14,8 @@ import { attributionLines, sastNow, technicalAlert } from "@/lib/technical-alert
  *    the workflow does that, as it does for the official form.
  *  - RETURNING contact: by default nothing is written and the route answers with
  *    the same generic failure as any upstream problem (the form then offers the
- *    official GHL form); the agency gets a technical alert so it is not silent.
- *    With GHL_REPEAT_ENQUIRY_ENABLED=true the enquiry is recorded as a note (details,
+ *    official GHL form). That is the approved behaviour and is unchanged.
+ *    With GHL_REPEAT_ENQUIRY_ENABLED=true (prepared, NOT approved, off) the enquiry is recorded as a note (details,
  *    time and attribution) and an alert tag is added instead, and the visitor gets
  *    the normal thank-you. See docs/RELIABILITY.md.
  *
@@ -36,10 +36,9 @@ const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_WINDOW = 5;
 const hits = new Map<string, number[]>(); // best-effort, per server instance
 const delivered = new Map<string, number>(); // submission ids already accepted (duplicate-click / retry guard)
-const JUST_CREATED_MS = 10 * 60 * 1000; // a "returning" contact this new is the same enquiry being retried
 
 /** GHL matches duplicates on email, then phone – so we look up both. Returns the contact id, false, or null if the lookup failed. */
-type Found = { id: string; dateAdded?: string; tags?: string[] };
+type Found = { id: string };
 async function findContact(token: string, email: string, phone: string): Promise<Found | false | null> {
   for (const query of [`email=${encodeURIComponent(email)}`, `number=${encodeURIComponent(phone)}`]) {
     const res = await ghl(token, "GET", `/contacts/search/duplicate?locationId=${GHL_LOCATION_ID}&${query}`);
@@ -48,7 +47,7 @@ async function findContact(token: string, email: string, phone: string): Promise
       return null;
     }
     const data = (await res.json()) as { contact?: Partial<Found> | null };
-    if (data.contact?.id) return { id: data.contact.id, dateAdded: data.contact.dateAdded, tags: data.contact.tags };
+    if (data.contact?.id) return { id: data.contact.id };
   }
   return false;
 }
@@ -172,17 +171,9 @@ export async function POST(request: Request) {
       return fail(502, "upstream");
     }
     if (existing) {
-      // The same enquiry arriving again (retry after a lost response, or a second server
-      // instance): the contact was created by this form minutes ago and its lead workflow
-      // has already started. Confirm it; do not record or announce it a second time.
-      const age = existing.dateAdded ? now - Date.parse(existing.dateAdded) : Infinity;
-      if (age >= 0 && age < JUST_CREATED_MS && existing.tags?.includes(tag)) return accepted();
       // Returning contact. Until the repeat-enquiry path is switched on, write nothing and answer
       // with the same generic failure as any upstream problem (the form offers the GHL form).
-      if (!repeatEnquiry.enabled) {
-        await technicalAlert("quote", "returning contact sent to the standard form (repeat enquiries are off)");
-        return fail(502, "upstream");
-      }
+      if (!repeatEnquiry.enabled) return fail(502, "upstream");
       // Approved path: record the enquiry as a note, then add the alert tag. Nothing else on
       // the contact changes, and the lead workflows are not started again. The note comes first,
       // so the enquiry is on the record even if the tag (the rep's alert) then fails.

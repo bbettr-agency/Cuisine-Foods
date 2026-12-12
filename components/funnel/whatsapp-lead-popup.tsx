@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Loader2, X } from "lucide-react";
-import { WHATSAPP_PROVINCES, whatsappPopupCopy as copy } from "@/config/whatsapp-popup";
+import { WHATSAPP_META_EVENT, WHATSAPP_PROVINCES, whatsappPopupCopy as copy } from "@/config/whatsapp-popup";
 import { captureAttribution } from "@/lib/attribution";
-import { trackWhatsAppContact } from "@/components/funnel/meta-pixel";
+import { trackWhatsAppContact, trackWhatsAppLead } from "@/components/funnel/meta-pixel";
 
 /**
  * WhatsAppLeadPopup — ONE popup for every WhatsApp link on the site.
@@ -87,6 +87,7 @@ export function WhatsAppLeadPopup() {
     sending.current = true;
     setStatus("sending");
     let ok = false;
+    let confirm = "";
     try {
       const url = new URL(target);
       const res = await fetch("/api/whatsapp-lead", {
@@ -103,8 +104,11 @@ export function WhatsAppLeadPopup() {
           attribution: captureAttribution(),
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: Errors };
-      if (res.ok && data.ok === true) ok = true;
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: Errors; confirm?: string };
+      if (res.ok && data.ok === true) {
+        ok = true;
+        confirm = data.confirm ?? "";
+      }
       else if (data.code === "invalid" && data.errors) setErrors(data.errors);
     } catch {
       ok = false;
@@ -115,7 +119,20 @@ export function WhatsAppLeadPopup() {
       return;
     }
     setStatus("done");
-    trackWhatsAppContact(submissionId.current); // only with advertising consent; never the quote-form Lead event
+    if (WHATSAPP_META_EVENT === "Lead") {
+      // Lead only once GHL is seen to hold the enquiry. Runs in the background; WhatsApp opens meanwhile.
+      const id = submissionId.current;
+      if (confirm) {
+        fetch("/api/whatsapp-lead/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ submissionId: id, email: v.email, phone: v.phone, token: confirm }) })
+          .then((r) => r.json())
+          .then((d: { captured?: boolean }) => {
+            if (d.captured === true) trackWhatsAppLead(id);
+          })
+          .catch(() => {});
+      }
+    } else {
+      trackWhatsAppContact(submissionId.current); // only with advertising consent; never the quote-form Lead event
+    }
     // Continue to the ORIGINAL link. If the browser blocks the new tab, the "Open WhatsApp" button below does it.
     window.open(target, "_blank", "noopener,noreferrer");
   };

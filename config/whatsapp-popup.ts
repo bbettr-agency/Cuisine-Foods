@@ -25,10 +25,11 @@ export const WHATSAPP_PROVINCE_VALUE: Record<string, string> = { "North West": "
 export const WHATSAPP_LEAD_SOURCE = "Website WhatsApp Popup";
 
 /**
- * Meta event sent after a WhatsApp popup submission the server confirmed (never on a
- * click or on opening WhatsApp). "Contact" is the current behaviour. "Lead" is prepared
- * and waits for approval: the standard Lead event, at most one per browser session, and
- * not sent if the quote form already sent a Lead in that session. See docs/RELIABILITY.md.
+ * Meta event for a WhatsApp popup enquiry. Never sent on a click or on opening WhatsApp.
+ *  - "Contact" (current): sent once the server confirmed the webhook accepted the details.
+ *  - "Lead" (approved, OFF until verified in the controlled test): the standard Lead event,
+ *    sent only after /api/whatsapp-lead/confirm found the enquiry in GHL, once per
+ *    submission ID. Separate enquiries each send their own Lead. See docs/RELIABILITY.md.
  */
 export const WHATSAPP_META_EVENT: "Contact" | "Lead" = "Contact";
 
