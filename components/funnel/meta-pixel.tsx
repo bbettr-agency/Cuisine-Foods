@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { metaPixel } from "@/config/quote-form";
-import { cn } from "@/lib/utils";
 
 type Fbq = (...args: unknown[]) => void;
 declare global {
@@ -12,6 +11,7 @@ declare global {
 }
 
 const CONSENT_KEY = "cf_ad_consent";
+const CONSENT_EVENT = "cf-ad-consent-change";
 type Consent = "granted" | "denied" | "unknown";
 
 function readConsent(): Consent {
@@ -23,29 +23,44 @@ function readConsent(): Consent {
   }
 }
 
+/** May the pixel run for this visitor? An explicit choice always wins. */
+function pixelAllowed(): boolean {
+  const choice = readConsent();
+  if (choice !== "unknown") return choice === "granted";
+  if (metaPixel.consentMode !== "none") return false; // banner mode: wait for "Allow"
+  return (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl !== true;
+}
+
 /**
- * MetaPixel — the existing Cuisine Foods pixel on a funnel page, with consent.
+ * MetaPixel — the existing Cuisine Foods pixel, mounted ONCE in the root layout so it
+ * covers every page.
  *
  *  - Renders nothing unless the pixel is enabled for this build (see next.config.js).
- *  - Until the visitor allows advertising measurement, NOTHING from Meta is loaded:
+ *  - Banner mode (default): until the visitor chooses Allow, NOTHING from Meta is loaded –
  *    no script, no cookie, no event. A small banner asks once and remembers the answer.
- *  - On "Allow" it loads the pixel and sends ONE PageView for the page.
- *  - Mount it at most once per page.
- *
- * It is mounted only where the custom form (or the selection page) is shown. The
- * official GHL embed fires this same pixel itself, so the two never run together.
+ *  - Banner-free mode (config metaPixel.consentMode, prepared and off): no banner; the pixel
+ *    loads unless the visitor turned tracking off or the browser sends Global Privacy Control.
+ *  - The pixel is initialised once per browser tab and sends exactly ONE PageView per page:
+ *    we send the first one when it starts; Meta's own code sends one for each in-site
+ *    navigation. (Meta drops any further PageView sent by hand in the same tab, so the
+ *    in-site ones must be left to its history-change handler.)
  */
-export function MetaPixel({ aboveStickyCta = false, side = "right" }: { aboveStickyCta?: boolean; side?: "left" | "right" }) {
+export function MetaPixel() {
   const [consent, setConsent] = useState<Consent | null>(null); // null until read in the browser
 
   useEffect(() => {
-    setConsent(readConsent());
+    const read = () => setConsent(readConsent());
+    read();
+    window.addEventListener(CONSENT_EVENT, read); // the Privacy Policy control changed the choice
+    return () => window.removeEventListener(CONSENT_EVENT, read);
   }, []);
 
-  // One PageView per mounted page. The pixel code is injected once per browser tab; arriving
-  // on another page of the site (full load or in-site navigation) sends that page's PageView.
   useEffect(() => {
-    if (!metaPixel.enabled || consent !== "granted") return;
+    if (!metaPixel.enabled || consent === null) return;
+    if (!pixelAllowed()) {
+      window.fbq?.("consent", "revoke"); // turned off after it had loaded: Meta's code stops sending
+      return;
+    }
     if (!window.fbq) {
       type Queue = Fbq & { callMethod?: (...a: unknown[]) => void; queue: unknown[]; push: unknown; loaded: boolean; version: string };
       const fbq = function (...args: unknown[]) {
@@ -63,11 +78,13 @@ export function MetaPixel({ aboveStickyCta = false, side = "right" }: { aboveSti
       el.src = "https://connect.facebook.net/en_US/fbevents.js";
       document.head.appendChild(el);
       fbq("init", metaPixel.id);
+      fbq("track", "PageView");
+    } else {
+      window.fbq("consent", "grant"); // turned back on in the Privacy Policy
     }
-    window.fbq?.("track", "PageView");
   }, [consent]);
 
-  if (!metaPixel.enabled || consent === null || consent !== "unknown") return null;
+  if (!metaPixel.enabled || metaPixel.consentMode === "none" || consent !== "unknown") return null;
 
   const choose = (value: "granted" | "denied") => {
     try {
@@ -81,14 +98,10 @@ export function MetaPixel({ aboveStickyCta = false, side = "right" }: { aboveSti
       role="dialog"
       data-ad-consent-banner
       aria-label="Advertising measurement"
-      className={cn(
-        "fixed inset-x-3 z-[60] mx-auto max-w-md rounded-2xl border border-line bg-surface p-4 shadow-lift sm:inset-x-auto",
-        side === "left" ? "sm:left-4" : "sm:right-4",
-        aboveStickyCta ? "bottom-[96px] lg:bottom-4" : "bottom-4",
-      )}
+      className="fixed inset-x-3 bottom-[96px] z-[60] mx-auto max-w-md rounded-2xl border border-line bg-surface p-4 shadow-lift sm:inset-x-auto sm:left-4 lg:bottom-4"
     >
       <p className="text-sm leading-relaxed text-ink-soft">
-        <span className="font-semibold text-ink">Help us measure our adverts?</span> With your permission we use the Meta Pixel to see which adverts lead to enquiries. Your choice does not affect your request.{" "}
+        <span className="font-semibold text-ink">Help us measure our adverts?</span> With your permission we use the Meta Pixel to see which adverts lead to enquiries and to show our adverts to people who have visited this website. Your choice does not affect your request.{" "}
         <a href="/privacy-policy#cookies" target="_blank" rel="noopener" className="font-semibold text-ink underline decoration-gold-500 decoration-2 underline-offset-2">Privacy Policy</a>
       </p>
       <div className="mt-3 flex gap-2">
@@ -110,7 +123,7 @@ export function MetaPixel({ aboveStickyCta = false, side = "right" }: { aboveSti
  * same id is never sent twice from this tab, and Meta de-duplicates on it too.
  */
 export function trackLead(eventId: string, service: string) {
-  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || readConsent() !== "granted") return;
+  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || !pixelAllowed()) return;
   const key = `cf_lead_${eventId}`;
   try {
     if (sessionStorage.getItem(key)) return;
@@ -126,7 +139,7 @@ export function trackLead(eventId: string, service: string) {
  * personal details.
  */
 export function trackWhatsAppContact(eventId: string) {
-  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || readConsent() !== "granted") return;
+  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || !pixelAllowed()) return;
   const key = `cf_wa_${eventId}`;
   try {
     if (sessionStorage.getItem(key)) return;
@@ -142,7 +155,7 @@ export function trackWhatsAppContact(eventId: string) {
  * separate enquiry has its own ID and sends its own Lead.
  */
 export function trackWhatsAppLead(eventId: string) {
-  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || readConsent() !== "granted") return;
+  if (!metaPixel.enabled || typeof window === "undefined" || !window.fbq || !pixelAllowed()) return;
   const key = `cf_wa_${eventId}`;
   try {
     if (sessionStorage.getItem(key)) return;
@@ -152,28 +165,34 @@ export function trackWhatsAppLead(eventId: string) {
 }
 
 /**
- * ResetAdChoice — the "change your mind" control on the Privacy Policy page. It
- * forgets the visitor's advertising choice, so the banner asks again on the next
- * enquiry page. It does not load anything from Meta itself.
+ * ResetAdChoice — the advertising-tracking control on the Privacy Policy page. It shows the
+ * visitor's current setting and lets them turn the Meta Pixel on or off at any time. The
+ * choice is remembered in this browser and applies immediately.
  */
 export function ResetAdChoice() {
-  const [done, setDone] = useState(false);
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => setOn(pixelAllowed()), []);
+  if (!metaPixel.enabled || on === null) return null;
+  const choose = (value: "granted" | "denied") => {
+    try {
+      localStorage.setItem(CONSENT_KEY, value);
+    } catch {}
+    setOn(value === "granted");
+    window.dispatchEvent(new Event(CONSENT_EVENT));
+  };
+  const btn = "inline-flex min-h-[44px] items-center justify-center rounded-full border border-ink/25 px-5 text-sm font-semibold text-ink transition-colors hover:border-ink/55";
   return (
-    <p className="mt-5">
-      <button
-        type="button"
-        onClick={() => {
-          try {
-            localStorage.removeItem(CONSENT_KEY);
-            localStorage.removeItem("cf_analytics_consent"); // the separate visitor-statistics choice
-          } catch {}
-          setDone(true);
-        }}
-        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-ink/25 px-5 text-sm font-semibold text-ink transition-colors hover:border-ink/55"
-      >
-        Reset my advertising choice
-      </button>
-      {done && <span role="status" className="ml-3 text-sm text-ink-soft">Done – you will be asked again on our enquiry pages.</span>}
-    </p>
+    <div className="mt-5">
+      <p role="status" className="text-sm text-ink-soft">
+        Advertising tracking in this browser is currently <span className="font-semibold text-ink">{on ? "on" : "off"}</span>.
+      </p>
+      <p className="mt-3">
+        {on ? (
+          <button type="button" onClick={() => choose("denied")} className={btn}>Turn advertising tracking off</button>
+        ) : (
+          <button type="button" onClick={() => choose("granted")} className={btn}>Turn advertising tracking on</button>
+        )}
+      </p>
+    </div>
   );
 }

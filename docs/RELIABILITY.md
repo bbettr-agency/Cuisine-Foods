@@ -216,3 +216,13 @@ None of these are stored in the repository.
 Production before this change: commit `51ef956`. To roll back, in Vercel → Deployments open
 the `51ef956` production deployment → "Instant Rollback" (or "Promote to Production").
 Nothing in GHL depends on the new code, so no GHL step is needed.
+
+## Meta Pixel – site-wide (prepared 14 December 2026)
+
+- The existing pixel (`2662434760785009`) is mounted once in the root layout (`components/funnel/meta-pixel.tsx`), so it covers every page. One initialisation per tab; one PageView per page (the first sent by our code, in-site navigations by Meta's own history handler – Meta drops repeat hand-sent PageViews).
+- Lead (after GHL confirms) and WhatsApp Contact are unchanged. No new events.
+- **Consent mode** – `NEXT_PUBLIC_META_CONSENT_MODE` (Vercel, build-time):
+  - not set (default): the consent banner; nothing from Meta loads until "Allow".
+  - `none`: banner-free. The pixel loads unless the visitor turned tracking off on the Privacy Policy page or the browser sends Global Privacy Control. **Do not set until the lawful basis and Meta's terms have been confirmed.**
+- Visitors manage their choice on `/privacy-policy#cookies` (on/off control).
+- The 12 legacy Event Setup Tool rules were deleted in Meta on 14 December 2026 (they caused the duplicate Lead). Automatic advanced matching is a Meta-side setting and was left as it is.
