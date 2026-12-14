@@ -70,6 +70,14 @@ export const quoteFormCopy = {
 export const metaPixel = {
   id: "2662434760785009",
   enabled: process.env.NEXT_PUBLIC_META_PIXEL_ENABLED === "true",
+  /**
+   * "banner" (default): nothing from Meta loads until the visitor chooses Allow.
+   * "none": banner-free – the pixel loads for every visitor who has not turned advertising
+   * tracking off on the Privacy Policy page and whose browser sends no Global Privacy Control
+   * signal. PREPARED, NOT ACTIVE: set NEXT_PUBLIC_META_CONSENT_MODE=none only after the lawful
+   * basis under POPIA and Meta's Business Tools Terms have been confirmed.
+   */
+  consentMode: process.env.NEXT_PUBLIC_META_CONSENT_MODE === "none" ? ("none" as const) : ("banner" as const),
 };
 
 /**

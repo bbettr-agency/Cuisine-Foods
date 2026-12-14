@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import type { QuoteService } from "@/config/quote-form";
 import { QuoteForm } from "@/components/funnel/quote-form";
 import { GhlQuoteEmbed } from "@/components/funnel/ghl-quote-embed";
-import { MetaPixel } from "@/components/funnel/meta-pixel";
 
 /**
  * FunnelForm — decides which form a funnel shows.
@@ -26,27 +25,20 @@ const FORM_MODE: "custom" | "ghl" = process.env.NEXT_PUBLIC_QUOTE_FORM_MODE === 
 export function FunnelForm({
   service,
   embedTitle,
-  pixelSide = "right",
 }: {
   service: QuoteService;
   embedTitle: string;
-  /** Which corner the consent banner uses on desktop (site pages keep the right corner for WhatsApp). */
-  pixelSide?: "left" | "right";
 }) {
-  // null until we know which form this visit gets, so the pixel never loads next to the embed.
+  // null until we know which form this visit gets.
   const [mode, setMode] = useState<"custom" | "ghl" | null>(null);
 
   useEffect(() => {
     setMode(new URLSearchParams(window.location.search).get("form") === "ghl" ? "ghl" : FORM_MODE);
   }, []);
 
-  // The official embed fires the same Meta pixel itself – ours is mounted only with the custom form.
+  // The Meta Pixel is mounted once for the whole site in the root layout. (The official embed
+  // is a separate frame from GoHighLevel and runs its own copy of the pixel inside that frame.)
   // On the collect journey the official form opens with its "Used Oil Collection" option preselected.
   if (mode === "ghl") return <GhlQuoteEmbed title={embedTitle} prefill={service === "collect" ? { multi_dropdown_4m53: "Used Oil Collection" } : undefined} />;
-  return (
-    <>
-      {mode === "custom" && <MetaPixel aboveStickyCta side={pixelSide} />}
-      <QuoteForm service={service} onUseStandardForm={() => setMode("ghl")} />
-    </>
-  );
+  return <QuoteForm service={service} onUseStandardForm={() => setMode("ghl")} />;
 }

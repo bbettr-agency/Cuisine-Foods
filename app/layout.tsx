@@ -13,6 +13,7 @@ import { StickyMobileCTA } from "@/components/funnel/sticky-mobile-cta";
 import { ChromeGate } from "@/components/funnel/chrome-gate";
 import { AttributionCapture } from "@/components/funnel/funnel-link";
 import { WhatsAppLeadPopup } from "@/components/funnel/whatsapp-lead-popup";
+import { MetaPixel } from "@/components/funnel/meta-pixel";
 
 // Inter and Plus Jakarta Sans, self-hosted from app/fonts (the same Latin variable files
 // Google Fonts serves). Loading them with next/font/google made every uncached build depend
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AttributionCapture />
         {/* One popup for every WhatsApp link on the site (all pages, including the funnels). */}
         <WhatsAppLeadPopup />
+        {/* The one Meta Pixel for the whole site: initialised once, one PageView per page. */}
+        <MetaPixel />
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-paper">
           Skip to content
         </a>
